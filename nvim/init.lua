@@ -67,7 +67,16 @@ require("lazy").setup({
     "lervag/vimtex",
     lazy = false,
     init = function()
-      vim.g.vimtex_view_method        = "zathura"   -- change to "skim" on macOS
+      -- PDF viewer: picked per OS (Skim on macOS, SumatraPDF on Windows, Zathura elsewhere)
+      if vim.fn.has("mac") == 1 then
+        vim.g.vimtex_view_method = "skim"
+      elseif vim.fn.has("win32") == 1 then
+        vim.g.vimtex_view_method          = "general"
+        vim.g.vimtex_view_general_viewer  = "SumatraPDF"
+        vim.g.vimtex_view_general_options = "-reuse-instance -forward-search @tex @line @pdf"
+      else
+        vim.g.vimtex_view_method = "zathura"
+      end
       vim.g.vimtex_compiler_method    = "latexmk"
       vim.g.vimtex_compiler_latexmk   = {
         aux_dir  = ".aux",
