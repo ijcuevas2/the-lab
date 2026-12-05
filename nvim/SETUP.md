@@ -1,169 +1,114 @@
-# Neovim Setup
+# Neovim config: backup & restore
 
-`init.lua` detects the OS and picks the PDF viewer automatically (Skim on macOS,
-SumatraPDF on Windows, Zathura on Linux), so the same files work everywhere —
-no manual edits needed. Follow the section for your platform.
+A Neovim port of my Doom Emacs setup (SPC leader, snacks pickers, Neogit,
+vimtex + continuous latexmk, LuaSnip LaTeX snippets, orgmode).
 
-- [macOS](#macos)
-- [Windows (PowerShell)](#windows-powershell)
-- [Key mappings](#key-mappings-quick-reference)
+```
+nvim/
+├── config/          the config itself; it becomes ~/.config/nvim or %LOCALAPPDATA%\nvim
+│   ├── init.lua
+│   ├── lazy-lock.json   pinned plugin versions
+│   ├── lua/config/      options, keymaps, autocmds, lazy bootstrap
+│   ├── lua/plugins/     plugin specs
+│   └── snippets/        LuaSnip snippets (tex.lua)
+├── install.sh       restore on macOS / Linux
+└── install.ps1      restore on Windows
+```
+
+The same files run on all three systems. The only OS-specific part is the
+PDF viewer, which `lua/plugins/lang.lua` picks automatically: **Skim** on
+macOS, **SumatraPDF** on Windows, **zathura** on Linux.
+
+**Neovim 0.11 or newer is required** (the config uses `vim.lsp.config`,
+`vim.hl`, `vim.diagnostic.jump`). It was backed up from 0.12.4.
+
+- [macOS](#macos) · [Linux](#linux) · [Windows](#windows-powershell) · [After installing](#after-installing) · [Updating the backup](#updating-the-backup)
 
 ---
 
 ## macOS
 
-### 1. Install Neovim and dependencies
-
 ```bash
-brew install neovim
-brew install ripgrep fd          # required by Telescope
-brew install latexmk             # or install MacTeX which includes it
-pip3 install pynvim              # required by UltiSnips
+brew install neovim git ripgrep fd node tree-sitter
+brew install --cask mactex-no-gui skim font-jetbrains-mono-nerd-font
 ```
 
-### 2. Install a Nerd Font
-
-nvim-tree uses icons that require a Nerd Font. Download one from [nerdfonts.com](https://www.nerdfonts.com/), install it, and set it as your terminal font.
-
-Example via Homebrew:
-```bash
-brew install --cask font-jetbrains-mono-nerd-font
-```
-
-Then set `JetBrainsMono Nerd Font` (or whichever you chose) as your terminal's font.
-
-### 3. Install a PDF viewer
-
-This config uses **Skim** on macOS.
+- In Skim → Settings → Sync, tick **Check for file changes** / **Reload automatically**.
+- Set *JetBrainsMono Nerd Font* as your terminal font.
+- The Xcode command-line tools (`xcode-select --install`) supply the C compiler
+  that tree-sitter parsers need.
 
 ```bash
-brew install --cask skim
+cd the-lab/nvim
+./install.sh          # or ./install.sh --link
 ```
 
-Enable "Reload automatically" in Skim → Preferences → Sync so the PDF updates live while compiling.
+## Linux
 
-### 4. Copy config files
+Debian/Ubuntu (other distros have the same packages, sometimes under other names):
 
 ```bash
-mkdir -p ~/.config/nvim/UltiSnips
-cp init.lua ~/.config/nvim/
-cp lazy-lock.json ~/.config/nvim/
-cp UltiSnips/tex.snippets ~/.config/nvim/UltiSnips/
+sudo apt install git ripgrep fd-find build-essential unzip curl nodejs npm \
+                 latexmk texlive-latex-extra zathura zathura-pdf-poppler
 ```
 
-### 5. Launch Neovim
+- Distro `neovim` packages are often older than 0.11. Use the release tarball or
+  AppImage from <https://github.com/neovim/neovim/releases>, or `brew install neovim`.
+- On Debian/Ubuntu `fd` is installed as `fdfind`. Link it: `ln -s $(which fdfind) ~/.local/bin/fd`.
+- Optional, for tree-sitter parsers: `npm install -g tree-sitter-cli`.
+- Install a Nerd Font from <https://www.nerdfonts.com/> and set it in your terminal.
 
 ```bash
-nvim
+cd the-lab/nvim
+./install.sh          # or ./install.sh --link
 ```
-
-lazy.nvim will bootstrap itself and install all plugins automatically on the first launch. Wait for it to finish, then restart Neovim.
-
-### 6. Verify everything works
-
-Run `:checkhealth` inside Neovim. It will flag any missing dependencies. Common ones to fix:
-
-| Warning | Fix |
-|---|---|
-| `pynvim` not found | `pip3 install pynvim` |
-| `ripgrep` not found | `brew install ripgrep` |
-| `fd` not found | `brew install fd` |
-| `latexmk` not found | `brew install latexmk` or install MacTeX |
-| Nerd Font icons broken | Set a Nerd Font in your terminal preferences |
-
----
 
 ## Windows (PowerShell)
 
-### 1. Install Neovim and dependencies
-
 ```powershell
-winget install Neovim.Neovim               # needs 0.11+ for nvim-treesitter (main branch)
-winget install Git.Git                     # lazy.nvim clones plugins with git
-winget install BurntSushi.ripgrep.MSVC     # Telescope live grep
-winget install sharkdp.fd                  # Telescope find files
-winget install Python.Python.3.12          # UltiSnips needs Python 3
-winget install MiKTeX.MiKTeX               # LaTeX distribution (includes latexmk)
-winget install StrawberryPerl.StrawberryPerl  # latexmk is a Perl script; MiKTeX doesn't ship Perl
-winget install zig.zig                     # C compiler for building treesitter parsers
+winget install Neovim.Neovim Git.Git BurntSushi.ripgrep.MSVC sharkdp.fd OpenJS.NodeJS.LTS
+winget install MiKTeX.MiKTeX StrawberryPerl.StrawberryPerl SumatraPDF.SumatraPDF
+winget install DEVCOM.JetBrainsMonoNerdFont
 ```
 
-If a package ID doesn't resolve, look it up with `winget search <name>`.
-TeX Live is an alternative to MiKTeX + Strawberry Perl (it bundles Perl).
-
-Then, in a **new** PowerShell window (so PATH updates apply):
-
-```powershell
-py -m pip install pynvim                   # required by UltiSnips
-npm install -g tree-sitter-cli             # required by nvim-treesitter main (or: scoop install tree-sitter)
-```
-
-### 2. Install a Nerd Font
-
-Download one from [nerdfonts.com](https://www.nerdfonts.com/) (e.g. JetBrainsMono), extract it,
-select all `.ttf` files → right-click → **Install**. Then in Windows Terminal open
-Settings → your PowerShell profile → Appearance → Font face, and pick `JetBrainsMono Nerd Font`.
-
-### 3. Install a PDF viewer
-
-This config uses **SumatraPDF** on Windows. It reloads the PDF automatically when it changes.
+- `latexmk` is a Perl script, which is why Strawberry Perl is installed. In MiKTeX
+  Console, install the `latexmk` package and turn on installing missing packages automatically.
+- Make sure `SumatraPDF.exe` is on your `PATH` (`where.exe SumatraPDF` should find it).
+  If it isn't, add its install folder, usually `%LOCALAPPDATA%\SumatraPDF`.
+- Optional, for tree-sitter parsers: `winget install zig.zig` (or another C compiler)
+  and `npm install -g tree-sitter-cli`.
+- Set *JetBrainsMono Nerd Font* in Windows Terminal → Settings → Profile → Appearance.
 
 ```powershell
-winget install SumatraPDF.SumatraPDF
+cd the-lab\nvim
+.\install.ps1         # or .\install.ps1 -Link
 ```
 
-`init.lua` calls it as `SumatraPDF`, so make sure its install folder is on your PATH.
-Check with `Get-Command SumatraPDF`; if that fails, add the folder (usually
-`$env:LOCALAPPDATA\SumatraPDF`) to your user PATH.
-
-### 4. Copy config files
-
-On Windows, Neovim reads its config from `%LOCALAPPDATA%\nvim` (not `~/.config/nvim`).
-Run this from the `nvim` directory of this repo:
-
-```powershell
-$cfg = "$env:LOCALAPPDATA\nvim"
-New-Item -ItemType Directory -Force "$cfg\UltiSnips" | Out-Null
-Copy-Item init.lua, lazy-lock.json $cfg
-Copy-Item UltiSnips\tex.snippets "$cfg\UltiSnips\"
-```
-
-### 5. Launch Neovim
-
-```powershell
-nvim
-```
-
-lazy.nvim will bootstrap itself and install all plugins on the first launch. Wait for it to
-finish (treesitter parsers compile in the background), then restart Neovim.
-
-### 6. Verify everything works
-
-Run `:checkhealth` inside Neovim. Common fixes on Windows:
-
-| Warning | Fix |
-|---|---|
-| `pynvim` not found / no Python provider | `py -m pip install pynvim`; if still missing, add `vim.g.python3_host_prog = "C:/path/to/python.exe"` near the top of `init.lua` |
-| `ripgrep` / `fd` not found | `winget install BurntSushi.ripgrep.MSVC sharkdp.fd`, then reopen the terminal |
-| `latexmk` fails with a Perl error | Install Strawberry Perl (or switch to TeX Live) |
-| Treesitter parser install fails | Make sure `zig` (or gcc/clang) and `tree-sitter` are on PATH |
-| `,lv` doesn't open the PDF | `Get-Command SumatraPDF` must succeed — add its folder to PATH |
-| Nerd Font icons broken | Set the Nerd Font in your Windows Terminal profile |
+Config lives in `%LOCALAPPDATA%\nvim`, plugins in `%LOCALAPPDATA%\nvim-data`.
 
 ---
 
-## Key mappings (quick reference)
+## After installing
 
-| Key | Action |
-|---|---|
-| `<Space>e` | Toggle file explorer |
-| `<Space>ff` | Find files (Telescope) |
-| `<Space>fg` | Live grep (Telescope) |
-| `,ll` | Compile LaTeX |
-| `,lv` | View PDF (Skim / SumatraPDF / Zathura) |
-| `,lk` | Stop compiler |
-| `,lc` | Clean aux files |
-| `,lt` | Open table of contents |
-| `<Space>us` | Edit UltiSnips snippets |
-| `<Tab>` | Expand / jump forward in snippet |
-| `<Shift-Tab>` | Jump backward in snippet |
+1. Run `nvim`. lazy.nvim clones itself and installs every plugin. Wait for it
+   to finish, then restart.
+2. Run `:Lazy restore` to pin plugins to the exact commits in `lazy-lock.json`.
+3. Mason installs the language servers (`texlab`, `lua_ls`, plus `bashls` when
+   `npm` is available) the first time you open a file.
+4. Run `:checkhealth` and fix anything it flags in red.
+5. Notes/agenda keys (`SPC n f`, `SPC o a`) expect a `~/org` folder.
+
+## Updating the backup
+
+After changing the config on a machine, copy it back into the repo and commit.
+(With `--link` / `-Link` installs there's nothing to copy: edits already land in the repo.)
+
+```bash
+# macOS / Linux
+rsync -a --delete ~/.config/nvim/ the-lab/nvim/config/
+```
+
+```powershell
+# Windows
+robocopy "$env:LOCALAPPDATA\nvim" the-lab\nvim\config /MIR
+```
